@@ -65,6 +65,24 @@ button.sec{background:#fff;color:var(--magenta);border:2px solid var(--magenta)}
 footer{max-width:860px;margin:0 auto;padding:4px 16px 30px;color:var(--soft);font-size:13px}
 .salvo{position:fixed;right:12px;bottom:12px;background:#2b2829;color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .3s}
 .salvo.on{opacity:.9}
+.pess{border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:10px 0;background:#fff}
+.pess.s-ok{border-color:#9fd4b9;background:#f3fbf6}
+.pess.s-corr{border-color:var(--brand);background:#fffafc}
+.pess.s-saiu{opacity:.6;background:#f4f2f3}
+.pess .nm{font-weight:600}
+.pess .fn{color:var(--soft);font-size:14px}
+.pess .cad{font-size:14px;margin:4px 0 8px}
+.pess .cad b{color:var(--soft);font-weight:500}
+.tag{display:inline-block;background:#fdf0d8;color:#8a4b00;font-size:12.5px;font-weight:600;border-radius:5px;padding:1px 7px;margin-left:4px}
+.bts{display:flex;gap:8px;flex-wrap:wrap}
+.bts button{font:600 14px var(--body);border-radius:20px;padding:7px 14px;border:1.5px solid #cfc3c8;background:#fff;color:var(--ink);cursor:pointer}
+.pess.s-ok .b-ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.pess.s-corr .b-corr{background:var(--magenta);border-color:var(--magenta);color:#fff}
+.pess.s-saiu .b-saiu{background:#6b6366;border-color:#6b6366;color:#fff}
+.edit{display:none;margin-top:6px}
+.pess.s-corr .edit{display:block}
+.edit label{margin-top:8px}
+.prog{font-size:14px;color:var(--soft);margin:6px 0 0}
 #rel{display:none}
 @page{size:A4 landscape;margin:11mm 12mm 12mm}
 @media print{
@@ -84,9 +102,9 @@ footer{max-width:860px;margin:0 auto;padding:4px 16px 30px;color:var(--soft);fon
   #rel tr{break-inside:avoid} #rel thead{display:table-header-group}
   #rel tbody tr:nth-child(even) td{background:#fbf6f8}
   #rel td.c,#rel th.c{text-align:center}
-  #rel td.pk{background:var(--magenta)!important;color:#fff;text-align:center;font-weight:700}
+  #rel td.st-ok{color:#2f7a52;font-weight:600} #rel td.st-corr{color:var(--magenta);font-weight:700} #rel td.st-saiu{color:#777;font-weight:600}
   .r-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .r-kv td:first-child{width:34%;color:#555}
+  .r-kv td:first-child{width:38%;color:#555}
   .r-pe{margin-top:10px;font-size:7.8pt;color:#777;border-top:.5pt solid #e5d3db;padding-top:4px}
   .r-sem{color:#aaa}
 }
@@ -128,12 +146,12 @@ const UNIDADES = {
   'cazuzinho':    {nome:'Cazuzinho',    posto:'Auto Posto Cazuzinho Ltda',    loja:'Loja Posto Cazuzinho Ltda'},
 };
 const DIAS = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
-const FAIXAS = ['05h–08h','08h–11h','11h–14h','14h–17h','17h–20h','20h–22h','22h–05h'];
-const FUNCOES = ['Frentista','Chefe de pista','Caixa','Atendente/balconista','Padeiro/confeiteiro/pasteleiro','Cozinha/lanchonete',
-                 'Lavador/troca de óleo','Vigia','Gerente','Administrativo','Serviços gerais','Outra'];
+const FAIXAS = ['Madrugada (22h–05h)','Manhã cedo (05h–08h)','Manhã (08h–11h)','Almoço (11h–14h)','Tarde (14h–17h)','Fim de tarde (17h–20h)','Noite (20h–22h)'];
+const TURNOS = [['manha','Manhã'],['tarde','Tarde'],['noite','Noite']];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const app = document.getElementById('app');
 const u = new URLSearchParams(location.search).get('u');
+// equipe da folha (Domínio) vem no fragmento do link: [nome, função, P/L, entra, sai, intervalo, dias, sábado, situação]
 let EQUIPE = [];
 try {
   const h = new URLSearchParams(location.hash.slice(1)).get('d');
@@ -142,8 +160,18 @@ try {
     EQUIPE = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
   }
 } catch (e) { EQUIPE = []; }
+function cadastro(p) {
+  const [, , , ent, sai, int, dias, sab] = p;
+  if (!ent) return 'sem horário cadastrado';
+  const it = !int ? 'sem intervalo' : int.includes('-') ? 'intervalo ' + int.replace('-', '–')
+    : 'intervalo de ' + Math.floor(int / 60) + 'h' + (int % 60 ? String(int % 60).padStart(2, '0') : '');
+  let d = {S: 'segunda a sexta, folga sábado e domingo', SS: 'segunda a sábado, folga domingo',
+           SD: 'segunda a domingo, sem folga cadastrada'}[dias];
+  if (!d) { const m = dias.match(/^E(\d+)(?:x(\d+))?/); d = m[2] ? `escala ${m[1]}x${m[2]}, folga em rodízio` : `escala de ${m[1]} dias, sem folga cadastrada`; }
+  if (sab && dias === 'SS') d = d.replace('sábado,', `sábado (sábado ${sab.replace('-', '–')}),`);
+  return `${ent}–${sai} · ${it} · ${d}`;
+}
 const UN = UNIDADES[u];
-
 if (!UN) {
   app.innerHTML = '<div class="intro">Escolha a sua unidade. Cada gerente preenche o checklist da própria unidade.</div>' +
     '<div class="escolha">' + Object.entries(UNIDADES).map(([k,v]) =>
@@ -154,95 +182,58 @@ if (!UN) {
   montar();
 }
 
-function horario(pref, titulo) {
+function funcionamento(p, titulo) {
   return `<h3 style="font:700 14px var(--display);margin:14px 0 0">${titulo}</h3>
   <div class="lin">
-    <div><label>Segunda a sexta: abre</label><input type="time" name="${pref}_sem_ab"></div>
-    <div><label>Segunda a sexta: fecha</label><input type="time" name="${pref}_sem_fe"></div>
-    <div><label>Sábado: abre</label><input type="time" name="${pref}_sab_ab"></div>
-    <div><label>Sábado: fecha</label><input type="time" name="${pref}_sab_fe"></div>
-    <div><label>Domingo: abre <span class="opc">(vazio se fecha)</span></label><input type="time" name="${pref}_dom_ab"></div>
-    <div><label>Domingo: fecha</label><input type="time" name="${pref}_dom_fe"></div>
+    <div><label>Abre às</label><input type="time" name="${p}_ab"></div>
+    <div><label>Fecha às</label><input type="time" name="${p}_fe"></div>
+  </div>
+  <label>E no domingo?</label>
+  <div class="chips">${['Igual','Horário diferente','Fecha'].map(o=>`<label><input type="radio" name="${p}_dom" value="${o}">${o}</label>`).join('')}</div>
+  <div class="lin" id="${p}_domh" style="display:none">
+    <div><label>Domingo abre</label><input type="time" name="${p}_dom_ab"></div>
+    <div><label>Domingo fecha</label><input type="time" name="${p}_dom_fe"></div>
   </div>`;
 }
-
-function grade(pref) {
-  return `<div class="rolar"><table class="grade"><thead><tr><th>Faixa</th>${DIAS.map(d=>`<th>${d}</th>`).join('')}<th>Mín.</th></tr></thead><tbody>` +
-    FAIXAS.map((f,i)=>`<tr><td>${f}</td>${DIAS.map((d,j)=>`<td><input type="checkbox" name="${pref}_pico_${i}_${j}" aria-label="${f} ${d}"></td>`).join('')}
-      <td><input type="number" min="0" max="20" name="${pref}_min_${i}" aria-label="mínimo ${f}"></td></tr>`).join('') + '</tbody></table></div>';
+function movimento(p, titulo, quem) {
+  return `<h3 style="font:700 14px var(--display);margin:14px 0 0">${titulo}</h3>
+  <label>Horários de mais movimento <span class="opc">(toque em quantos quiser)</span></label>
+  <div class="chips">${FAIXAS.map((f,i)=>`<label><input type="checkbox" name="${p}_pico_${i}">${f}</label>`).join('')}</div>
+  <label>Quantos ${quem} precisam estar trabalhando, no mínimo:</label>
+  <div class="lin">${TURNOS.map(([k,t])=>`<div><label>${t}</label><input type="number" min="0" max="30" inputmode="numeric" name="${p}_min_${k}"></div>`).join('')}</div>`;
 }
 
 function montar() {
   app.innerHTML = `
-  <div class="intro">Este checklist leva uns 15 minutos. Ele mostra como a unidade funciona <b>de verdade</b>: horários,
-  movimento e a escala de cada pessoa. É com ele que montamos a nova escala, com 2 folgas por semana para todos. O que
-  você digitar fica salvo neste aparelho, e dá para continuar depois. No fim, toque em <b>Enviar pelo WhatsApp</b>.</div>
+  <div class="intro">São uns <b>5 minutos</b>. A equipe já vem com o horário que está cadastrado na folha: é só tocar em
+  <b>Confere</b> quando estiver certo, ou em <b>Corrigir</b> quando a pessoa faz outro horário. O que você marcar fica
+  salvo neste aparelho. No fim, toque em <b>Enviar pelo WhatsApp</b>.</div>
   <form id="f" autocomplete="off">
   <section><h2>1. QUEM ESTÁ RESPONDENDO</h2>
-    <div class="lin">
-      <div><label>Seu nome</label><input type="text" name="ger_nome" required></div>
-      <div><label>Seu WhatsApp</label><input type="tel" name="ger_tel" inputmode="tel" required></div>
-      <div><label>Sua função</label><input type="text" name="ger_funcao" placeholder="Gerente, supervisor..."></div>
-    </div>
+    <label>Seu nome</label><input type="text" name="ger_nome" required>
   </section>
-
   <section><h2>2. HORÁRIO DE FUNCIONAMENTO</h2>
-    <p class="dica">Como funciona hoje. Se abre 24 horas, coloque abre 00:00 e fecha 23:59. Se o horário vai mudar,
-    conte no item 7.</p>
-    ${horario('posto','Posto (pista)')}
-    ${horario('loja','Loja de conveniência')}
-    <label>Feriados</label>
-    <div class="chips">${['Abre normal','Abre em horário reduzido','Fecha'].map(o=>`<label><input type="radio" name="feriado" value="${o}">${o}</label>`).join('')}</div>
+    <p class="dica">Se abre 24 horas, coloque 00:00 e 23:59.</p>
+    ${funcionamento('posto','Posto (pista)')}
+    ${funcionamento('loja','Loja de conveniência')}
   </section>
-
-  <section><h2>3. MOVIMENTO DO POSTO (PISTA)</h2>
-    <p class="dica">Marque as faixas de <b>mais movimento</b> em cada dia. Na última coluna (<b>Mín.</b>), diga
-    quantos frentistas precisam estar na pista, no mínimo, naquela faixa.</p>
-    ${grade('posto')}
+  <section><h2>3. MOVIMENTO</h2>
+    ${movimento('posto','Posto (pista)','frentistas')}
+    ${movimento('loja','Loja','atendentes')}
   </section>
-
-  <section><h2>4. MOVIMENTO DA LOJA</h2>
-    <p class="dica">Mesma coisa para a loja: faixas de mais movimento e o mínimo de pessoas no atendimento.</p>
-    ${grade('loja')}
-    <label>A loja produz pão, salgado ou lanche? Em que horário começa a produção? <span class="opc">(opcional)</span></label>
-    <input type="text" name="loja_producao" placeholder="Ex.: padaria a partir das 05h">
-  </section>
-
-  <section><h2>5. EQUIPE E HORÁRIO REAL DE CADA UM</h2>
-    <p class="dica" id="dicaEquipe">Coloque <b>todos</b> que trabalham na unidade, do posto e da loja, inclusive quem
-    está de férias ou afastado. Use o horário que a pessoa <b>realmente</b> faz, não o da carteira.</p>
+  <section><h2>4. EQUIPE</h2>
+    <p class="dica" id="dicaEquipe">Toque em <b>Confere</b> se a pessoa faz o horário do cadastro, ou em <b>Corrigir</b> e
+    coloque o horário que ela realmente faz. Quem já saiu, marque <b>Saiu</b>.</p>
     <div id="emps"></div>
-    <button type="button" class="sec" id="addEmp">+ Adicionar pessoa</button>
+    <p class="prog" id="prog"></p>
+    <button type="button" class="sec" id="addEmp">+ Pessoa que não está na lista</button>
   </section>
-
-  <datalist id="funcoes">${FUNCOES.map(x=>`<option value="${x}">`).join('')}</datalist>
-  <section><h2>6. ROTINA</h2>
-    <label>Como é feito o controle de ponto?</label>
-    <div class="chips">${['Relógio de ponto','Aplicativo','Folha de papel','Não tem'].map(o=>`<label><input type="radio" name="ponto" value="${o}">${o}</label>`).join('')}</div>
-    <label>A empresa fornece refeição ou lanche aos empregados?</label>
-    <div class="chips">${['Sim, refeição','Sim, só lanche','Não'].map(o=>`<label><input type="radio" name="refeicao" value="${o}">${o}</label>`).join('')}</div>
-    <label>A loja fica perto das bombas (até uns 15 metros)?</label>
-    <div class="chips">${['Sim','Não','Não sei'].map(o=>`<label><input type="radio" name="loja_bomba" value="${o}">${o}</label>`).join('')}</div>
-    <label>Hoje alguém faz hora extra com frequência? Quem e quanto? <span class="opc">(opcional)</span></label>
-    <textarea name="hora_extra"></textarea>
-    <label>Tem vaga aberta ou contratação prevista? <span class="opc">(opcional)</span></label>
-    <textarea name="vagas"></textarea>
-    <label>Alguém tem restrição de horário (estuda, outro emprego, filho pequeno, saúde)? <span class="opc">(opcional)</span></label>
-    <textarea name="restricoes"></textarea>
+  <section><h2>5. ALGO MAIS?</h2>
+    <label>Sábado ou feriado diferente, vaga aberta, alguém que estuda ou tem outra restrição de horário…
+    <span class="opc">(opcional)</span></label>
+    <textarea name="obs"></textarea>
   </section>
-
-  <section><h2>7. O QUE VOCÊ ACHA</h2>
-    <label>Qual escala você acha que funciona melhor na sua unidade?</label>
-    <div class="chips">${['5x2 (5 dias de trabalho e 2 de folga)','12x36 (plantão de 12h e folga de 36h)','Misto (pista em uma, loja em outra)','Não sei'].map(o=>`<label><input type="radio" name="preferencia" value="${o}">${o}</label>`).join('')}</div>
-    <label>O horário de funcionamento vai mudar? <span class="opc">(opcional)</span></label>
-    <textarea name="mudanca_horario"></textarea>
-    <label>O que não pode faltar na nova escala, ou o que preocupa você? <span class="opc">(opcional)</span></label>
-    <textarea name="preocupacoes"></textarea>
-  </section>
-
-  <section><h2>8. ENVIAR</h2>
-    <p class="dica">Confira as respostas e toque em <b>Enviar pelo WhatsApp</b>. O texto vai pronto para o WhatsApp do
-    escritório; é só apertar enviar. Se preferir, salve em PDF e mande o arquivo.</p>
+  <section><h2>6. ENVIAR</h2>
     <div class="acoes">
       <button type="button" class="prim" id="zap">Enviar pelo WhatsApp</button>
       <button type="button" class="sec" id="pdf">Salvar em PDF</button>
@@ -253,27 +244,26 @@ function montar() {
     <a href="#" id="limpar">limpar o formulário</a>.</p>
   </section>
   </form>`;
-
   const emps = document.getElementById('emps');
-  document.getElementById('addEmp').onclick = () => { addEmp(); salvar(); };
   const f = document.getElementById('f');
-  const chave = 'checklist6x1_' + u;
+  const chave = 'checklist6x1v2_' + u;
   const dados = JSON.parse(localStorage.getItem(chave) || 'null');
-  if (EQUIPE.length) document.getElementById('dicaEquipe').innerHTML = `A lista já vem com as <b>${EQUIPE.length} pessoas
-    registradas na folha</b>, com a função de cada uma. Confira, corrija o que estiver diferente, preencha o horário que
-    cada pessoa <b>realmente</b> faz e acrescente quem faltar. Se alguém saiu, marque "Não trabalha mais aqui".`;
-  const n = dados?.__emps || EQUIPE.length || 3;
-  for (let i = 0; i < n; i++) addEmp();
+  const base = dados?.__lista || EQUIPE.map(p => ({nome: p[0], funcao: p[1], onde: p[2] === 'P' ? 'Posto' : 'Loja',
+    cad: cadastro(p), sit: p[8] || '', entra: p[3] || '', sai: p[4] || '',
+    ii: (p[5] || '').includes('-') ? p[5].split('-')[0] : '', if: (p[5] || '').includes('-') ? p[5].split('-')[1] : '', st: ''}));
+  base.forEach(addEmp);
+  if (!base.length) addEmp({novo: true});
   if (dados) preencher(dados);
-  else EQUIPE.forEach(([nome, funcao, onde], i) => {
-    const d = emps.children[i];
-    d.querySelector('[data-c=nome]').value = nome;
-    d.querySelector('[data-c=funcao]').value = funcao;
-    d.querySelector('[data-c=empresa]').value = onde;
-  });
-  f.addEventListener('input', salvar);
-  f.addEventListener('change', salvar);
-  document.getElementById('zap').onclick = enviar;
+  [...emps.children].forEach(d => { const st = d.querySelector('[data-c=st]').value; if (st && !d.dataset.novo) d.className = 'pess s-' + st; });
+  domVis(); progresso();
+  document.getElementById('addEmp').onclick = () => { addEmp({novo: true, st: 'corr'}); progresso(); salvar(); };
+  f.addEventListener('input', () => { domVis(); salvar(); });
+  f.addEventListener('change', () => { domVis(); salvar(); });
+  document.getElementById('zap').onclick = () => {
+    if (!validar()) return;
+    window.open('https://wa.me/' + ZAP + '?text=' + encodeURIComponent(texto()), '_blank');
+    aviso('Abrimos o WhatsApp com as respostas. Confira e toque em enviar.', true);
+  };
   document.getElementById('pdf').onclick = () => {
     if (!validar()) return;
     document.getElementById('rel').innerHTML = relatorio();
@@ -289,30 +279,60 @@ function montar() {
     if (confirm('Apagar todas as respostas deste aparelho?')) { localStorage.removeItem(chave); location.reload(); }
   };
 
-  function addEmp() {
-    const i = emps.children.length;
+  function domVis() {
+    for (const p of ['posto', 'loja']) {
+      const r = f.querySelector(`input[name=${p}_dom]:checked`);
+      document.getElementById(p + '_domh').style.display = r && r.value === 'Horário diferente' ? '' : 'none';
+    }
+  }
+  function addEmp(p) {
     const d = document.createElement('div');
-    d.className = 'emp';
-    d.innerHTML = `<div class="cab"><b>Pessoa ${i + 1}</b><button type="button" class="rem">remover</button></div>
-      <div class="lin">
-        <div><label>Nome</label><input type="text" data-c="nome"></div>
-        <div><label>Trabalha no</label><select data-c="empresa"><option></option><option>Posto</option><option>Loja</option><option>Os dois</option></select></div>
-        <div><label>Função</label><input type="text" data-c="funcao" list="funcoes"></div>
-        <div><label>Entra às</label><input type="time" data-c="entra"></div>
-        <div><label>Sai às</label><input type="time" data-c="sai"></div>
-        <div><label>Intervalo de</label><input type="time" data-c="int_ini"></div>
-        <div><label>Intervalo até</label><input type="time" data-c="int_fim"></div>
-        <div><label>Folga da semana</label><select data-c="folga"><option></option>${DIAS.map(x=>`<option>${x}</option>`).join('')}<option>Varia (rodízio)</option><option>12x36</option></select></div>
-        <div><label>Trabalha no domingo?</label><select data-c="domingo"><option></option><option>Todo domingo</option><option>Domingo sim, domingo não</option><option>1 ou 2 por mês</option><option>Nunca</option></select></div>
-        <div><label>Situação hoje</label><select data-c="situacao"><option>Trabalhando</option><option>Férias</option><option>Afastado (INSS/atestado)</option><option>Licença-maternidade</option><option>Em aviso prévio</option><option>Não trabalha mais aqui</option></select></div>
-      </div>
-      <label>Observação <span class="opc">(opcional: troca de turno, horário diferente em algum dia…)</span></label>
-      <input type="text" data-c="obs">`;
-    d.querySelector('.rem').onclick = () => { d.remove(); renum(); salvar(); };
+    d.className = 'pess' + (p.st ? ' s-' + p.st : '');
+    d.dataset.novo = p.novo ? '1' : '';
+    d.innerHTML = `
+      <input type="hidden" data-c="st" value="${esc(p.st || '')}">
+      <input type="hidden" data-c="cad" value="${esc(p.cad || '')}">
+      <input type="hidden" data-c="sit" value="${esc(p.sit || '')}">
+      ${p.novo ? `<div class="lin">
+          <div><label>Nome</label><input type="text" data-c="nome" value="${esc(p.nome || '')}"></div>
+          <div><label>Função</label><input type="text" data-c="funcao" value="${esc(p.funcao || '')}"></div>
+          <div><label>Trabalha no</label><select data-c="onde"><option></option><option>Posto</option><option>Loja</option></select></div>
+        </div>`
+      : `<input type="hidden" data-c="nome" value="${esc(p.nome)}"><input type="hidden" data-c="funcao" value="${esc(p.funcao)}">
+        <input type="hidden" data-c="onde" value="${esc(p.onde)}">
+        <div><span class="nm">${esc(p.nome)}</span>${p.sit ? `<span class="tag">${esc(p.sit)}</span>` : ''}</div>
+        <div class="fn">${esc(p.funcao)} · ${esc(p.onde)}</div>
+        <div class="cad"><b>No cadastro:</b> ${esc(p.cad)}</div>
+        <div class="bts"><button type="button" class="b-ok">Confere</button><button type="button" class="b-corr">Corrigir</button>
+          <button type="button" class="b-saiu">Saiu</button></div>`}
+      <div class="edit" ${p.novo ? 'style="display:block"' : ''}>
+        <div class="lin">
+          <div><label>Entra às</label><input type="time" data-c="entra" value="${esc(p.entra || '')}"></div>
+          <div><label>Sai às</label><input type="time" data-c="sai" value="${esc(p.sai || '')}"></div>
+          <div><label>Intervalo de</label><input type="time" data-c="ii" value="${esc(p.ii || '')}"></div>
+          <div><label>Intervalo até</label><input type="time" data-c="if" value="${esc(p.if || '')}"></div>
+          <div><label>Folga</label><select data-c="folga"><option></option>${DIAS.map(x=>`<option>${x}</option>`).join('')}<option>Rodízio</option><option>12x36</option></select></div>
+          <div><label>Domingo</label><select data-c="domingo"><option></option><option>Todo domingo</option><option>Domingo sim, domingo não</option><option>1 ou 2 por mês</option><option>Nunca</option></select></div>
+        </div>
+        <label>Observação <span class="opc">(opcional)</span></label><input type="text" data-c="obs">
+        ${p.novo ? '<button type="button" class="rem" style="margin-top:8px;background:none;border:0;color:var(--soft);text-decoration:underline;cursor:pointer">remover</button>' : ''}
+      </div>`;
+    const marca = st => { d.querySelector('[data-c=st]').value = st; d.className = 'pess s-' + st; progresso(); salvar(); };
+    d.querySelector('.b-ok')?.addEventListener('click', () => marca('ok'));
+    d.querySelector('.b-corr')?.addEventListener('click', () => marca('corr'));
+    d.querySelector('.b-saiu')?.addEventListener('click', () => marca('saiu'));
+    d.querySelector('.rem')?.addEventListener('click', () => { d.remove(); progresso(); salvar(); });
+    if (p.onde && p.novo) d.querySelector('[data-c=onde]').value = p.onde;
     emps.appendChild(d);
   }
-  function renum() { [...emps.children].forEach((d, i) => d.querySelector('.cab b').textContent = 'Pessoa ' + (i + 1)); }
-
+  function lista() {
+    return [...emps.children].map(d => ({...Object.fromEntries([...d.querySelectorAll('[data-c]')].map(x => [x.dataset.c, x.value])),
+      novo: d.dataset.novo === '1'}));
+  }
+  function progresso() {
+    const l = lista().filter(p => !p.novo), feitos = l.filter(p => p.st).length;
+    document.getElementById('prog').textContent = l.length ? `${feitos} de ${l.length} pessoas conferidas.` : '';
+  }
   function coletar() {
     const o = {};
     for (const el of f.elements) {
@@ -321,8 +341,7 @@ function montar() {
       else if (el.type === 'checkbox') { if (el.checked) o[el.name] = true; }
       else if (el.value) o[el.name] = el.value;
     }
-    o.__lista = [...emps.children].map(d => Object.fromEntries([...d.querySelectorAll('[data-c]')].map(x => [x.dataset.c, x.value])));
-    o.__emps = emps.children.length;
+    o.__lista = lista();
     return o;
   }
   function preencher(o) {
@@ -344,103 +363,69 @@ function montar() {
   }
   function aviso(m, ok) { document.getElementById('msg').innerHTML = `<div class="${ok ? 'ok' : 'erro'}">${esc(m)}</div>`; }
   function validar() {
-    const o = coletar();
-    const falta = [];
+    const o = coletar(), falta = [];
     if (!o.ger_nome) falta.push('seu nome');
-    if (!o.ger_tel) falta.push('seu WhatsApp');
-    if (!o.posto_sem_ab || !o.posto_sem_fe) falta.push('horário do posto');
-    if (!o.__lista.some(p => p.nome)) falta.push('pelo menos uma pessoa da equipe');
-    const semHora = o.__lista.filter(p => p.nome && (!p.entra || !p.sai)).map(p => p.nome);
+    if (!o.posto_ab || !o.posto_fe) falta.push('horário do posto');
+    const l = o.__lista.filter(p => p.nome);
+    const sem = l.filter(p => !p.novo && !p.st).length;
+    if (sem) falta.push(`conferir ${sem} pessoa(s) da equipe (Confere, Corrigir ou Saiu)`);
+    const semHora = l.filter(p => (p.st === 'corr' || p.novo) && (!p.entra || !p.sai)).map(p => p.nome);
     if (semHora.length) falta.push('entrada e saída de ' + semHora.join(', '));
-    if (falta.length) { aviso('Falta preencher: ' + falta.join('; ') + '.', false); return false; }
+    if (falta.length) { aviso('Falta: ' + falta.join('; ') + '.', false); return false; }
     return true;
   }
-  function hr(o, p, d) { const a = o[`${p}_${d}_ab`], b = o[`${p}_${d}_fe`]; return a && b ? `${a}–${b}` : (d === 'dom' ? 'fechado' : '—'); }
-  function picos(o, p) {
-    return FAIXAS.map((fx, i) => {
-      const ds = DIAS.filter((_, j) => o[`${p}_pico_${i}_${j}`]);
-      const m = o[`${p}_min_${i}`];
-      return ds.length || m ? `  ${fx}: ${ds.length ? 'pico ' + ds.join('/') : 'sem pico'}${m ? ' · mínimo ' + m : ''}` : null;
-    }).filter(Boolean).join('\n') || '  (não informado)';
-  }
+  const hrF = (o, p) => !o[p + '_ab'] ? '—' : `${o[p + '_ab']}–${o[p + '_fe'] || '?'}` +
+    (o[p + '_dom'] === 'Fecha' ? ', domingo fechado' : o[p + '_dom'] === 'Horário diferente' ? `, domingo ${o[p + '_dom_ab'] || '?'}–${o[p + '_dom_fe'] || '?'}` : o[p + '_dom'] === 'Igual' ? ', domingo igual' : '');
+  const picos = (o, p) => FAIXAS.filter((_, i) => o[`${p}_pico_${i}`]).map(x => x.split(' (')[0].toLowerCase()).join(', ') || '—';
+  const minimos = (o, p) => TURNOS.map(([k, t]) => `${t.toLowerCase()} ${o[`${p}_min_${k}`] || '?'}`).join(' · ');
+  const real = p => `${p.entra || '?'}–${p.sai || '?'}` + (p.ii && p.if ? ` · intervalo ${p.ii}–${p.if}` : ' · sem intervalo') +
+    (p.folga ? ` · folga ${p.folga}` : '') + (p.domingo ? ` · domingo: ${p.domingo}` : '') + (p.obs ? ` · obs: ${p.obs}` : '');
+  const ST = {ok: 'Confere', corr: 'Corrigido', saiu: 'Saiu'};
   function texto() {
-    const o = coletar();
-    const L = [];
+    const o = coletar(), L = [];
     L.push(`*CHECKLIST FIM DA 6X1 · UNIDADE ${UN.nome.toUpperCase()}*`);
-    L.push(`${UN.posto} / ${UN.loja}`);
-    L.push(`Respondido por: ${o.ger_nome || ''} (${o.ger_funcao || 'função não informada'}) · ${o.ger_tel || ''}`);
-    L.push('');
-    L.push('*Funcionamento*');
-    L.push(`Posto: seg–sex ${hr(o,'posto','sem')} · sáb ${hr(o,'posto','sab')} · dom ${hr(o,'posto','dom')}`);
-    L.push(`Loja: seg–sex ${hr(o,'loja','sem')} · sáb ${hr(o,'loja','sab')} · dom ${hr(o,'loja','dom')}`);
-    L.push(`Feriados: ${o.feriado || '—'}`);
-    L.push('');
-    L.push('*Movimento do posto*'); L.push(picos(o, 'posto'));
-    L.push('*Movimento da loja*'); L.push(picos(o, 'loja'));
-    if (o.loja_producao) L.push(`Produção da loja: ${o.loja_producao}`);
-    L.push('');
-    const lista = o.__lista.filter(p => p.nome);
-    L.push(`*Equipe (${lista.length})*`);
-    lista.forEach((p, i) => {
-      const int = p.int_ini && p.int_fim ? ` · int ${p.int_ini}–${p.int_fim}` : ' · sem intervalo informado';
-      L.push(`${i + 1}. ${p.nome} · ${p.empresa || '?'} · ${p.funcao || '?'} · ${p.entra || '?'}–${p.sai || '?'}${int} · folga ${p.folga || '?'} · dom: ${p.domingo || '?'}` +
-             (p.situacao && p.situacao !== 'Trabalhando' ? ` · ${p.situacao}` : '') + (p.obs ? ` · obs: ${p.obs}` : ''));
-    });
-    L.push('');
-    L.push('*Rotina*');
-    L.push(`Ponto: ${o.ponto || '—'} · Refeição: ${o.refeicao || '—'} · Loja perto das bombas: ${o.loja_bomba || '—'}`);
-    if (o.hora_extra) L.push(`Hora extra: ${o.hora_extra}`);
-    if (o.vagas) L.push(`Vagas/contratações: ${o.vagas}`);
-    if (o.restricoes) L.push(`Restrições: ${o.restricoes}`);
-    L.push('');
-    L.push(`*Opinião do gerente*: ${o.preferencia || '—'}`);
-    if (o.mudanca_horario) L.push(`Mudança de horário: ${o.mudanca_horario}`);
-    if (o.preocupacoes) L.push(`Preocupações: ${o.preocupacoes}`);
+    L.push(`Respondido por: ${o.ger_nome || ''}`, '');
+    L.push(`*Funcionamento*`, `Posto: ${hrF(o, 'posto')}`, `Loja: ${hrF(o, 'loja')}`, '');
+    L.push(`*Movimento*`, `Posto: pico ${picos(o, 'posto')} · mínimo de frentistas: ${minimos(o, 'posto')}`,
+           `Loja: pico ${picos(o, 'loja')} · mínimo de atendentes: ${minimos(o, 'loja')}`, '');
+    const l = o.__lista.filter(p => p.nome);
+    const ok = l.filter(p => p.st === 'ok'), corr = l.filter(p => p.st === 'corr' && !p.novo), saiu = l.filter(p => p.st === 'saiu'), novos = l.filter(p => p.novo);
+    L.push(`*Equipe (${l.length}): conferem com o cadastro ${ok.length} · corrigidos ${corr.length} · saíram ${saiu.length} · novos ${novos.length}*`);
+    corr.forEach(p => L.push(`Corrigir: ${p.nome} (${p.onde}) · ${real(p)}`));
+    novos.forEach(p => L.push(`Novo: ${p.nome} · ${p.funcao || '?'} · ${p.onde || '?'} · ${real(p)}`));
+    saiu.forEach(p => L.push(`Saiu: ${p.nome} (${p.onde})`));
+    if (ok.length) L.push(`Confere: ${ok.map(p => p.nome).join(', ')}`);
+    if (o.obs) L.push('', `*Observações*: ${o.obs}`);
     return L.join('\n');
   }
   function relatorio() {
     const o = coletar();
     const v = x => x ? esc(x) : '<span class="r-sem">—</span>';
-    const hrs = p => ['sem', 'sab', 'dom'].map(d => {
-      const a = o[`${p}_${d}_ab`], b = o[`${p}_${d}_fe`];
-      return `<td class="c">${a && b ? `${a} às ${b}` : (d === 'dom' && o[`${p}_sem_ab`] ? 'fechado' : '<span class="r-sem">—</span>')}</td>`;
+    const l = o.__lista.filter(p => p.nome);
+    const linhas = l.map((p, i) => {
+      const st = p.novo ? 'corr' : p.st;
+      return `<tr><td class="c">${i + 1}</td><td>${esc(p.nome)}${p.sit ? ' <i>(' + esc(p.sit) + ')</i>' : ''}</td><td>${v(p.onde)}</td><td>${v(p.funcao)}</td>
+      <td>${p.novo ? '<span class="r-sem">não está na folha</span>' : v(p.cad)}</td>
+      <td class="st-${st}">${p.novo ? 'Novo' : v(ST[p.st])}</td>
+      <td>${st === 'corr' ? esc(real(p)) : ''}</td></tr>`;
     }).join('');
-    const grade = p => `<table><thead><tr><th>Faixa</th>${DIAS.map(d => `<th class="c">${d}</th>`).join('')}<th class="c">Mín.</th></tr></thead><tbody>` +
-      FAIXAS.map((fx, i) => `<tr><td>${fx}</td>${DIAS.map((_, j) => o[`${p}_pico_${i}_${j}`] ? '<td class="pk">pico</td>' : '<td></td>').join('')}` +
-        `<td class="c">${v(o[`${p}_min_${i}`])}</td></tr>`).join('') + '</tbody></table>';
-    const lista = o.__lista.filter(p => p.nome);
-    const equipe = lista.map((p, i) => `<tr><td class="c">${i + 1}</td><td>${esc(p.nome)}</td><td>${v(p.empresa)}</td><td>${v(p.funcao)}</td>
-      <td class="c">${v(p.entra)}</td><td class="c">${v(p.sai)}</td><td class="c">${p.int_ini && p.int_fim ? esc(p.int_ini + ' às ' + p.int_fim) : v('')}</td>
-      <td class="c">${v(p.folga)}</td><td>${v(p.domingo)}</td><td>${v(p.situacao)}</td><td>${v(p.obs)}</td></tr>`).join('');
-    const kv = (k, x) => `<tr><td>${k}</td><td>${v(x)}</td></tr>`;
     const hoje = new Date().toLocaleDateString('pt-BR');
+    const kv = (k, x) => `<tr><td>${k}</td><td>${v(x)}</td></tr>`;
     return `<div class="r-top"><img src="logo.png" alt=""><div><div class="m">CLEOSELMA CONTABILIDADE</div>
       <h1>Checklist da unidade ${esc(UN.nome)} · fim da escala 6x1</h1></div>
-      <div class="d">Respondido por <b>${v(o.ger_nome)}</b>${o.ger_funcao ? ' (' + esc(o.ger_funcao) + ')' : ''}<br>${v(o.ger_tel)} · ${hoje}</div></div>
+      <div class="d">Respondido por <b>${v(o.ger_nome)}</b><br>${hoje}</div></div>
     <div class="r-sub">${esc(UN.posto)} · ${esc(UN.loja)}</div>
-    <h2>HORÁRIO DE FUNCIONAMENTO</h2>
-    <table><thead><tr><th></th><th class="c">Segunda a sexta</th><th class="c">Sábado</th><th class="c">Domingo</th><th class="c">Feriados</th></tr></thead><tbody>
-      <tr><td><b>Posto</b></td>${hrs('posto')}<td class="c" rowspan="2">${v(o.feriado)}</td></tr>
-      <tr><td><b>Loja</b></td>${hrs('loja')}</tr></tbody></table>
-    <div class="r-2"><div><h2>MOVIMENTO DO POSTO (PISTA)</h2>${grade('posto')}</div>
-      <div><h2>MOVIMENTO DA LOJA</h2>${grade('loja')}${o.loja_producao ? `<p style="font-size:8.6pt;margin:4px 0 0">Produção: ${esc(o.loja_producao)}</p>` : ''}</div></div>
-    <h2>EQUIPE E HORÁRIO REAL (${lista.length} PESSOAS)</h2>
-    <table><thead><tr><th class="c">Nº</th><th>Nome</th><th>Onde</th><th>Função</th><th class="c">Entra</th><th class="c">Sai</th>
-      <th class="c">Intervalo</th><th class="c">Folga</th><th>Domingo</th><th>Situação</th><th>Observação</th></tr></thead><tbody>${equipe}</tbody></table>
-    <div class="r-2" style="break-inside:avoid"><div><h2>ROTINA</h2><table class="r-kv"><tbody>
-      ${kv('Controle de ponto', o.ponto)}${kv('Refeição', o.refeicao)}${kv('Loja perto das bombas', o.loja_bomba)}
-      ${kv('Hora extra', o.hora_extra)}${kv('Vagas e contratações', o.vagas)}${kv('Restrições de horário', o.restricoes)}</tbody></table></div>
-      <div><h2>OPINIÃO DO GERENTE</h2><table class="r-kv"><tbody>
-      ${kv('Escala preferida', o.preferencia)}${kv('Mudança de horário', o.mudanca_horario)}${kv('Preocupações', o.preocupacoes)}</tbody></table></div></div>
+    <div class="r-2"><div><h2>FUNCIONAMENTO</h2><table class="r-kv"><tbody>${kv('Posto', hrF(o, 'posto'))}${kv('Loja', hrF(o, 'loja'))}</tbody></table></div>
+      <div><h2>MOVIMENTO</h2><table class="r-kv"><tbody>
+        ${kv('Posto: picos', picos(o, 'posto'))}${kv('Posto: mínimo de frentistas', minimos(o, 'posto'))}
+        ${kv('Loja: picos', picos(o, 'loja'))}${kv('Loja: mínimo de atendentes', minimos(o, 'loja'))}</tbody></table></div></div>
+    <h2>EQUIPE (${l.length} PESSOAS)</h2>
+    <table><thead><tr><th class="c">Nº</th><th>Nome</th><th>Onde</th><th>Função</th><th>Horário no cadastro (Domínio)</th><th>Resposta</th><th>Horário real informado</th></tr></thead>
+      <tbody>${linhas}</tbody></table>
+    ${o.obs ? `<h2>OBSERVAÇÕES</h2><p style="font-size:9pt;margin:0">${esc(o.obs)}</p>` : ''}
     <div class="r-pe">Cleoselma Contabilidade · (82) 99626-4298 · Dados usados só para o estudo da nova escala (Lei 13.709/2018).</div>`;
   }
-  window.__rel = relatorio;
-  function enviar() {
-    if (!validar()) return;
-    window.open('https://wa.me/' + ZAP + '?text=' + encodeURIComponent(texto()), '_blank');
-    aviso('Abrimos o WhatsApp com as respostas. Confira e toque em enviar.', true);
-  }
-  window.__texto = texto;
+  window.__rel = relatorio; window.__texto = texto;
 }
 </script>
 </body>
