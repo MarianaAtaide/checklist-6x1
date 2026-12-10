@@ -65,11 +65,30 @@ button.sec{background:#fff;color:var(--magenta);border:2px solid var(--magenta)}
 footer{max-width:860px;margin:0 auto;padding:4px 16px 30px;color:var(--soft);font-size:13px}
 .salvo{position:fixed;right:12px;bottom:12px;background:#2b2829;color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .3s}
 .salvo.on{opacity:.9}
+#rel{display:none}
+@page{size:A4 landscape;margin:11mm 12mm 12mm}
 @media print{
-  header{background:#fff;color:#000;padding:0 0 8px;border-bottom:2px solid var(--magenta)}
-  .acoes,.rem,#addEmp,.salvo,.intro{display:none!important}
-  section{break-inside:avoid;border:0;padding:6px 0}
-  body{background:#fff}
+  body{background:#fff;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body>header,body>main,body>footer,.salvo{display:none!important}
+  #rel{display:block;color:#2b2829;font-family:var(--body)}
+  .r-top{display:flex;align-items:center;gap:10px;border-bottom:2.5px solid var(--magenta);padding-bottom:6px;margin-bottom:8px}
+  .r-top img{width:34px}
+  .r-top .m{font:800 9pt var(--display);color:var(--brand);letter-spacing:.4px}
+  .r-top h1{font:800 14pt var(--display);margin:1px 0 0;color:#2b2829}
+  .r-top .d{margin-left:auto;text-align:right;font-size:8.5pt;color:#555;line-height:1.35}
+  .r-sub{font-size:9pt;color:#555;margin:-2px 0 8px}
+  #rel h2{font:700 9.5pt var(--display);color:var(--magenta);letter-spacing:.4px;margin:9px 0 4px;break-after:avoid}
+  #rel table{width:100%;border-collapse:collapse;font-size:8.6pt;line-height:1.25}
+  #rel th{background:#2b2829;color:#fff;font-weight:600;padding:3px 4px;text-align:left}
+  #rel td{padding:2.6px 4px;border-bottom:.5pt solid #e5d3db;vertical-align:top}
+  #rel tr{break-inside:avoid} #rel thead{display:table-header-group}
+  #rel tbody tr:nth-child(even) td{background:#fbf6f8}
+  #rel td.c,#rel th.c{text-align:center}
+  #rel td.pk{background:var(--magenta)!important;color:#fff;text-align:center;font-weight:700}
+  .r-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .r-kv td:first-child{width:34%;color:#555}
+  .r-pe{margin-top:10px;font-size:7.8pt;color:#777;border-top:.5pt solid #e5d3db;padding-top:4px}
+  .r-sem{color:#aaa}
 }
 </style>
 </head>
@@ -92,6 +111,7 @@ footer{max-width:860px;margin:0 auto;padding:4px 16px 30px;color:var(--soft);fon
   Dados (Lei 13.709/2018). As respostas ficam neste aparelho até você enviar. Dúvidas: WhatsApp do escritório (82) 99626-4298.
 </footer>
 <div class="salvo" id="salvo">Rascunho salvo neste aparelho</div>
+<div id="rel"></div>
 
 <script>
 const ZAP = '5582996264298';
@@ -254,7 +274,11 @@ function montar() {
   f.addEventListener('input', salvar);
   f.addEventListener('change', salvar);
   document.getElementById('zap').onclick = enviar;
-  document.getElementById('pdf').onclick = () => window.print();
+  document.getElementById('pdf').onclick = () => {
+    if (!validar()) return;
+    document.getElementById('rel').innerHTML = relatorio();
+    window.print();
+  };
   document.getElementById('copiar').onclick = async () => {
     if (!validar()) return;
     try { await navigator.clipboard.writeText(texto()); aviso('Respostas copiadas. Cole no WhatsApp ou no e-mail.', true); }
@@ -374,6 +398,43 @@ function montar() {
     if (o.preocupacoes) L.push(`Preocupações: ${o.preocupacoes}`);
     return L.join('\n');
   }
+  function relatorio() {
+    const o = coletar();
+    const v = x => x ? esc(x) : '<span class="r-sem">—</span>';
+    const hrs = p => ['sem', 'sab', 'dom'].map(d => {
+      const a = o[`${p}_${d}_ab`], b = o[`${p}_${d}_fe`];
+      return `<td class="c">${a && b ? `${a} às ${b}` : (d === 'dom' && o[`${p}_sem_ab`] ? 'fechado' : '<span class="r-sem">—</span>')}</td>`;
+    }).join('');
+    const grade = p => `<table><thead><tr><th>Faixa</th>${DIAS.map(d => `<th class="c">${d}</th>`).join('')}<th class="c">Mín.</th></tr></thead><tbody>` +
+      FAIXAS.map((fx, i) => `<tr><td>${fx}</td>${DIAS.map((_, j) => o[`${p}_pico_${i}_${j}`] ? '<td class="pk">pico</td>' : '<td></td>').join('')}` +
+        `<td class="c">${v(o[`${p}_min_${i}`])}</td></tr>`).join('') + '</tbody></table>';
+    const lista = o.__lista.filter(p => p.nome);
+    const equipe = lista.map((p, i) => `<tr><td class="c">${i + 1}</td><td>${esc(p.nome)}</td><td>${v(p.empresa)}</td><td>${v(p.funcao)}</td>
+      <td class="c">${v(p.entra)}</td><td class="c">${v(p.sai)}</td><td class="c">${p.int_ini && p.int_fim ? esc(p.int_ini + ' às ' + p.int_fim) : v('')}</td>
+      <td class="c">${v(p.folga)}</td><td>${v(p.domingo)}</td><td>${v(p.situacao)}</td><td>${v(p.obs)}</td></tr>`).join('');
+    const kv = (k, x) => `<tr><td>${k}</td><td>${v(x)}</td></tr>`;
+    const hoje = new Date().toLocaleDateString('pt-BR');
+    return `<div class="r-top"><img src="logo.png" alt=""><div><div class="m">CLEOSELMA CONTABILIDADE</div>
+      <h1>Checklist da unidade ${esc(UN.nome)} · fim da escala 6x1</h1></div>
+      <div class="d">Respondido por <b>${v(o.ger_nome)}</b>${o.ger_funcao ? ' (' + esc(o.ger_funcao) + ')' : ''}<br>${v(o.ger_tel)} · ${hoje}</div></div>
+    <div class="r-sub">${esc(UN.posto)} · ${esc(UN.loja)}</div>
+    <h2>HORÁRIO DE FUNCIONAMENTO</h2>
+    <table><thead><tr><th></th><th class="c">Segunda a sexta</th><th class="c">Sábado</th><th class="c">Domingo</th><th class="c">Feriados</th></tr></thead><tbody>
+      <tr><td><b>Posto</b></td>${hrs('posto')}<td class="c" rowspan="2">${v(o.feriado)}</td></tr>
+      <tr><td><b>Loja</b></td>${hrs('loja')}</tr></tbody></table>
+    <div class="r-2"><div><h2>MOVIMENTO DO POSTO (PISTA)</h2>${grade('posto')}</div>
+      <div><h2>MOVIMENTO DA LOJA</h2>${grade('loja')}${o.loja_producao ? `<p style="font-size:8.6pt;margin:4px 0 0">Produção: ${esc(o.loja_producao)}</p>` : ''}</div></div>
+    <h2>EQUIPE E HORÁRIO REAL (${lista.length} PESSOAS)</h2>
+    <table><thead><tr><th class="c">Nº</th><th>Nome</th><th>Onde</th><th>Função</th><th class="c">Entra</th><th class="c">Sai</th>
+      <th class="c">Intervalo</th><th class="c">Folga</th><th>Domingo</th><th>Situação</th><th>Observação</th></tr></thead><tbody>${equipe}</tbody></table>
+    <div class="r-2" style="break-inside:avoid"><div><h2>ROTINA</h2><table class="r-kv"><tbody>
+      ${kv('Controle de ponto', o.ponto)}${kv('Refeição', o.refeicao)}${kv('Loja perto das bombas', o.loja_bomba)}
+      ${kv('Hora extra', o.hora_extra)}${kv('Vagas e contratações', o.vagas)}${kv('Restrições de horário', o.restricoes)}</tbody></table></div>
+      <div><h2>OPINIÃO DO GERENTE</h2><table class="r-kv"><tbody>
+      ${kv('Escala preferida', o.preferencia)}${kv('Mudança de horário', o.mudanca_horario)}${kv('Preocupações', o.preocupacoes)}</tbody></table></div></div>
+    <div class="r-pe">Cleoselma Contabilidade · (82) 99626-4298 · Dados usados só para o estudo da nova escala (Lei 13.709/2018).</div>`;
+  }
+  window.__rel = relatorio;
   function enviar() {
     if (!validar()) return;
     window.open('https://wa.me/' + ZAP + '?text=' + encodeURIComponent(texto()), '_blank');
