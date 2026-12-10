@@ -114,6 +114,14 @@ const FUNCOES = ['Frentista','Chefe de pista','Caixa','Atendente/balconista','Pa
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const app = document.getElementById('app');
 const u = new URLSearchParams(location.search).get('u');
+let EQUIPE = [];
+try {
+  const h = new URLSearchParams(location.hash.slice(1)).get('d');
+  if (h) {
+    const b = atob(h.replace(/-/g, '+').replace(/_/g, '/'));
+    EQUIPE = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+  }
+} catch (e) { EQUIPE = []; }
 const UN = UNIDADES[u];
 
 if (!UN) {
@@ -135,9 +143,7 @@ function horario(pref, titulo) {
     <div><label>Sábado: fecha</label><input type="time" name="${pref}_sab_fe"></div>
     <div><label>Domingo: abre <span class="opc">(vazio se fecha)</span></label><input type="time" name="${pref}_dom_ab"></div>
     <div><label>Domingo: fecha</label><input type="time" name="${pref}_dom_fe"></div>
-  </div>
-  <label>Funciona 24 horas hoje?</label>
-  <div class="chips">${['Não','Sim, todos os dias','Sim, alguns dias'].map(o=>`<label><input type="radio" name="${pref}_24h" value="${o}">${o}</label>`).join('')}</div>`;
+  </div>`;
 }
 
 function grade(pref) {
@@ -161,7 +167,8 @@ function montar() {
   </section>
 
   <section><h2>2. HORÁRIO DE FUNCIONAMENTO</h2>
-    <p class="dica">Como funciona hoje. Se o horário vai mudar, conte no item 7.</p>
+    <p class="dica">Como funciona hoje. Se abre 24 horas, coloque abre 00:00 e fecha 23:59. Se o horário vai mudar,
+    conte no item 7.</p>
     ${horario('posto','Posto (pista)')}
     ${horario('loja','Loja de conveniência')}
     <label>Feriados</label>
@@ -182,12 +189,13 @@ function montar() {
   </section>
 
   <section><h2>5. EQUIPE E HORÁRIO REAL DE CADA UM</h2>
-    <p class="dica">Coloque <b>todos</b> que trabalham na unidade, do posto e da loja, inclusive quem está de férias ou
-    afastado. Use o horário que a pessoa <b>realmente</b> faz, não o da carteira.</p>
+    <p class="dica" id="dicaEquipe">Coloque <b>todos</b> que trabalham na unidade, do posto e da loja, inclusive quem
+    está de férias ou afastado. Use o horário que a pessoa <b>realmente</b> faz, não o da carteira.</p>
     <div id="emps"></div>
     <button type="button" class="sec" id="addEmp">+ Adicionar pessoa</button>
   </section>
 
+  <datalist id="funcoes">${FUNCOES.map(x=>`<option value="${x}">`).join('')}</datalist>
   <section><h2>6. ROTINA</h2>
     <label>Como é feito o controle de ponto?</label>
     <div class="chips">${['Relógio de ponto','Aplicativo','Folha de papel','Não tem'].map(o=>`<label><input type="radio" name="ponto" value="${o}">${o}</label>`).join('')}</div>
@@ -231,9 +239,18 @@ function montar() {
   const f = document.getElementById('f');
   const chave = 'checklist6x1_' + u;
   const dados = JSON.parse(localStorage.getItem(chave) || 'null');
-  const n = dados?.__emps || 3;
+  if (EQUIPE.length) document.getElementById('dicaEquipe').innerHTML = `A lista já vem com as <b>${EQUIPE.length} pessoas
+    registradas na folha</b>, com a função de cada uma. Confira, corrija o que estiver diferente, preencha o horário que
+    cada pessoa <b>realmente</b> faz e acrescente quem faltar. Se alguém saiu, marque "Não trabalha mais aqui".`;
+  const n = dados?.__emps || EQUIPE.length || 3;
   for (let i = 0; i < n; i++) addEmp();
   if (dados) preencher(dados);
+  else EQUIPE.forEach(([nome, funcao, onde], i) => {
+    const d = emps.children[i];
+    d.querySelector('[data-c=nome]').value = nome;
+    d.querySelector('[data-c=funcao]').value = funcao;
+    d.querySelector('[data-c=empresa]').value = onde;
+  });
   f.addEventListener('input', salvar);
   f.addEventListener('change', salvar);
   document.getElementById('zap').onclick = enviar;
@@ -256,14 +273,14 @@ function montar() {
       <div class="lin">
         <div><label>Nome</label><input type="text" data-c="nome"></div>
         <div><label>Trabalha no</label><select data-c="empresa"><option></option><option>Posto</option><option>Loja</option><option>Os dois</option></select></div>
-        <div><label>Função</label><select data-c="funcao"><option></option>${FUNCOES.map(x=>`<option>${x}</option>`).join('')}</select></div>
+        <div><label>Função</label><input type="text" data-c="funcao" list="funcoes"></div>
         <div><label>Entra às</label><input type="time" data-c="entra"></div>
         <div><label>Sai às</label><input type="time" data-c="sai"></div>
         <div><label>Intervalo de</label><input type="time" data-c="int_ini"></div>
         <div><label>Intervalo até</label><input type="time" data-c="int_fim"></div>
         <div><label>Folga da semana</label><select data-c="folga"><option></option>${DIAS.map(x=>`<option>${x}</option>`).join('')}<option>Varia (rodízio)</option><option>12x36</option></select></div>
         <div><label>Trabalha no domingo?</label><select data-c="domingo"><option></option><option>Todo domingo</option><option>Domingo sim, domingo não</option><option>1 ou 2 por mês</option><option>Nunca</option></select></div>
-        <div><label>Situação hoje</label><select data-c="situacao"><option>Trabalhando</option><option>Férias</option><option>Afastado (INSS/atestado)</option><option>Licença-maternidade</option><option>Em aviso prévio</option></select></div>
+        <div><label>Situação hoje</label><select data-c="situacao"><option>Trabalhando</option><option>Férias</option><option>Afastado (INSS/atestado)</option><option>Licença-maternidade</option><option>Em aviso prévio</option><option>Não trabalha mais aqui</option></select></div>
       </div>
       <label>Observação <span class="opc">(opcional: troca de turno, horário diferente em algum dia…)</span></label>
       <input type="text" data-c="obs">`;
@@ -330,8 +347,8 @@ function montar() {
     L.push(`Respondido por: ${o.ger_nome || ''} (${o.ger_funcao || 'função não informada'}) · ${o.ger_tel || ''}`);
     L.push('');
     L.push('*Funcionamento*');
-    L.push(`Posto: seg–sex ${hr(o,'posto','sem')} · sáb ${hr(o,'posto','sab')} · dom ${hr(o,'posto','dom')} · 24h: ${o.posto_24h || '—'}`);
-    L.push(`Loja: seg–sex ${hr(o,'loja','sem')} · sáb ${hr(o,'loja','sab')} · dom ${hr(o,'loja','dom')} · 24h: ${o.loja_24h || '—'}`);
+    L.push(`Posto: seg–sex ${hr(o,'posto','sem')} · sáb ${hr(o,'posto','sab')} · dom ${hr(o,'posto','dom')}`);
+    L.push(`Loja: seg–sex ${hr(o,'loja','sem')} · sáb ${hr(o,'loja','sab')} · dom ${hr(o,'loja','dom')}`);
     L.push(`Feriados: ${o.feriado || '—'}`);
     L.push('');
     L.push('*Movimento do posto*'); L.push(picos(o, 'posto'));
